@@ -6,6 +6,7 @@ import ir.srbiau.cloudsim.mobilitysim.dto.ResourceRequestDto;
 import ir.srbiau.cloudsim.mobilitysim.dto.SimulationResultDto;
 import ir.srbiau.cloudsim.mobilitysim.dto.VmConfig;
 import ir.srbiau.cloudsim.mobilitysim.model.CloudletMobility;
+import ir.srbiau.cloudsim.mobilitysim.model.RandomWaypoint;
 import ir.srbiau.cloudsim.mobilitysim.model.User;
 import ir.srbiau.cloudsim.mobilitysim.model.VmMobility;
 import ir.srbiau.cloudsim.mobilitysim.scheduling.NearestVmStrategy;
@@ -35,6 +36,7 @@ import java.util.Calendar;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 @Service
@@ -50,12 +52,14 @@ public class MobilitySimService {
         validate(dto);
         try {
             CloudSim.init(1, Calendar.getInstance(), false);
+            long scenarioSeed = dto.selectedScenarioSeed();
             createDatacenters(dto.datacenters(), dto.hosts());
             WorkflowDatacenterBroker broker = new WorkflowDatacenterBroker("Broker");
-            List<VmMobility> vms = createVms(dto.vms(), broker.getId());
+            List<VmMobility> vms = createVms(dto.vms(), broker.getId(), scenarioSeed);
             broker.submitGuestList(vms);
 
-            List<User> users = workloadGenerator.generateUsers();
+            List<User> users = workloadGenerator.generateUsers(scenarioSeed);
+            broker.setMobility(new RandomWaypoint(users, scenarioSeed ^ 0x5DEECE66DL));
             SchedulingAlgorithm algorithm = dto.selectedSchedulingAlgorithm();
             VmSchedulingStrategy strategy = createStrategy(algorithm);
             strategy.assignCloudletsToVms(users, vms, broker.getId());
@@ -113,12 +117,13 @@ public class MobilitySimService {
         return result;
     }
 
-    private List<VmMobility> createVms(List<VmConfig> configs, int brokerId) {
+    private List<VmMobility> createVms(List<VmConfig> configs, int brokerId, long scenarioSeed) {
         List<VmMobility> result = new ArrayList<>();
+        Random positions = new Random(scenarioSeed ^ 0x9E3779B97F4A7C15L);
         for (int id = 0; id < configs.size(); id++) {
             VmConfig config = configs.get(id);
             result.add(new VmMobility(id, brokerId, config.mips(), config.pes(), config.ram(),
-                    config.bw(), config.size(), config.vmm(), new CloudletSchedulerSpaceShared()));
+                    config.bw(), config.size(), config.vmm(), new CloudletSchedulerSpaceShared(), positions));
         }
         return result;
     }

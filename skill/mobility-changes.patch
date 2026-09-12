@@ -1,0 +1,323 @@
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/dto/ResourceRequestDto.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/dto/ResourceRequestDto.java
+index 1799ea1..82ee215 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/dto/ResourceRequestDto.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/dto/ResourceRequestDto.java
+@@ -8,8 +8,17 @@ public record ResourceRequestDto(
+         List<DatacenterConfig> datacenters,
+         List<HostConfig> hosts,
+         List<VmConfig> vms,
+-        SchedulingAlgorithm schedulingAlgorithm
++        SchedulingAlgorithm schedulingAlgorithm,
++        Long scenarioSeed
+ ) {
++    public ResourceRequestDto(List<DatacenterConfig> datacenters, List<HostConfig> hosts,
++                              List<VmConfig> vms, SchedulingAlgorithm schedulingAlgorithm) {
++        this(datacenters, hosts, vms, schedulingAlgorithm, null);
++    }
++
++    public long selectedScenarioSeed() {
++        return scenarioSeed == null ? 2023L : scenarioSeed;
++    }
+     public SchedulingAlgorithm selectedSchedulingAlgorithm() {
+         return schedulingAlgorithm == null ? SchedulingAlgorithm.ROUND_ROBIN : schedulingAlgorithm;
+     }
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/CloudletMobility.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/CloudletMobility.java
+index 2564c2d..40b920f 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/CloudletMobility.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/CloudletMobility.java
+@@ -5,6 +5,7 @@ import org.cloudbus.cloudsim.UtilizationModel;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Random;
+ 
+ public class CloudletMobility extends Cloudlet {
+     private int priority;
+@@ -21,8 +22,9 @@ public class CloudletMobility extends Cloudlet {
+                             UtilizationModel utilizationModelCpu, UtilizationModel utilizationModelRam, UtilizationModel utilizationModelBw, User user) {
+         super(cloudletId, cloudletLength, pesNumber, cloudletFileSize, cloudletOutputSize, utilizationModelCpu, utilizationModelRam, utilizationModelBw);
+         this.parents = new ArrayList<>();
+-        this.x = Math.random() * 1000;
+-        this.y = Math.random() * 1000;
++        Random positions = new Random(2023L + cloudletId);
++        this.x = positions.nextDouble() * 1000;
++        this.y = positions.nextDouble() * 1000;
+         this.user = user;
+     }
+ 
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/User.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/User.java
+index 2998096..0ac2448 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/User.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/User.java
+@@ -2,6 +2,7 @@ package ir.srbiau.cloudsim.mobilitysim.model;
+ 
+ import java.util.ArrayList;
+ import java.util.List;
++import java.util.Random;
+ 
+ public class User {
+     private final int id;
+@@ -15,10 +16,14 @@ public class User {
+     private boolean schedulingFailed;
+ 
+     public User(int id, UserLevel userLevel, String name) {
++        this(id, userLevel, name, new Random(2023L + id));
++    }
++
++    public User(int id, UserLevel userLevel, String name, Random positions) {
+         this.id = id;
+         this.userLevel = userLevel;
+-        this.x = Math.random() * 1000;
+-        this.y = Math.random() * 1000;
++        this.x = positions.nextDouble() * 1000;
++        this.y = positions.nextDouble() * 1000;
+         this.cloudlets = new ArrayList<>();
+         this.name = name;
+     }
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/VmMobility.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/VmMobility.java
+index cfa735e..4ec91a1 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/VmMobility.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/model/VmMobility.java
+@@ -2,6 +2,7 @@ package ir.srbiau.cloudsim.mobilitysim.model;
+ 
+ import org.cloudbus.cloudsim.CloudletScheduler;
+ import org.cloudbus.cloudsim.Vm;
++import java.util.Random;
+ 
+ public class VmMobility extends Vm {
+ 
+@@ -9,9 +10,14 @@ public class VmMobility extends Vm {
+     private final double y;
+ 
+     public VmMobility(int id, int userId, double mips, int numberOfPes, int ram, long bw, long size, String vmm, CloudletScheduler cloudletScheduler) {
++        this(id, userId, mips, numberOfPes, ram, bw, size, vmm, cloudletScheduler, new Random(2023L + id));
++    }
++
++    public VmMobility(int id, int userId, double mips, int numberOfPes, int ram, long bw, long size, String vmm,
++                      CloudletScheduler cloudletScheduler, Random positions) {
+         super(id, userId, mips, numberOfPes, ram, bw, size, vmm, cloudletScheduler);
+-        this.x = Math.random() * 1000;
+-        this.y = Math.random() * 1000;
++        this.x = positions.nextDouble() * 1000;
++        this.y = positions.nextDouble() * 1000;
+     }
+ 
+     public double getX() {
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimService.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimService.java
+index bc6ce76..d839745 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimService.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimService.java
+@@ -6,6 +6,7 @@ import ir.srbiau.cloudsim.mobilitysim.dto.ResourceRequestDto;
+ import ir.srbiau.cloudsim.mobilitysim.dto.SimulationResultDto;
+ import ir.srbiau.cloudsim.mobilitysim.dto.VmConfig;
+ import ir.srbiau.cloudsim.mobilitysim.model.CloudletMobility;
++import ir.srbiau.cloudsim.mobilitysim.model.RandomWaypoint;
+ import ir.srbiau.cloudsim.mobilitysim.model.User;
+ import ir.srbiau.cloudsim.mobilitysim.model.VmMobility;
+ import ir.srbiau.cloudsim.mobilitysim.scheduling.NearestVmStrategy;
+@@ -35,6 +36,7 @@ import java.util.Calendar;
+ import java.util.LinkedList;
+ import java.util.List;
+ import java.util.Map;
++import java.util.Random;
+ import java.util.stream.Collectors;
+ 
+ @Service
+@@ -50,12 +52,14 @@ public class MobilitySimService {
+         validate(dto);
+         try {
+             CloudSim.init(1, Calendar.getInstance(), false);
++            long scenarioSeed = dto.selectedScenarioSeed();
+             createDatacenters(dto.datacenters(), dto.hosts());
+             WorkflowDatacenterBroker broker = new WorkflowDatacenterBroker("Broker");
+-            List<VmMobility> vms = createVms(dto.vms(), broker.getId());
++            List<VmMobility> vms = createVms(dto.vms(), broker.getId(), scenarioSeed);
+             broker.submitGuestList(vms);
+ 
+-            List<User> users = workloadGenerator.generateUsers();
++            List<User> users = workloadGenerator.generateUsers(scenarioSeed);
++            broker.setMobility(new RandomWaypoint(users, scenarioSeed ^ 0x5DEECE66DL));
+             SchedulingAlgorithm algorithm = dto.selectedSchedulingAlgorithm();
+             VmSchedulingStrategy strategy = createStrategy(algorithm);
+             strategy.assignCloudletsToVms(users, vms, broker.getId());
+@@ -113,12 +117,13 @@ public class MobilitySimService {
+         return result;
+     }
+ 
+-    private List<VmMobility> createVms(List<VmConfig> configs, int brokerId) {
++    private List<VmMobility> createVms(List<VmConfig> configs, int brokerId, long scenarioSeed) {
+         List<VmMobility> result = new ArrayList<>();
++        Random positions = new Random(scenarioSeed ^ 0x9E3779B97F4A7C15L);
+         for (int id = 0; id < configs.size(); id++) {
+             VmConfig config = configs.get(id);
+             result.add(new VmMobility(id, brokerId, config.mips(), config.pes(), config.ram(),
+-                    config.bw(), config.size(), config.vmm(), new CloudletSchedulerSpaceShared()));
++                    config.bw(), config.size(), config.vmm(), new CloudletSchedulerSpaceShared(), positions));
+         }
+         return result;
+     }
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/WorkflowDatacenterBroker.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/WorkflowDatacenterBroker.java
+index 45b6e66..aee3f5b 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/WorkflowDatacenterBroker.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/service/WorkflowDatacenterBroker.java
+@@ -1,6 +1,7 @@
+ package ir.srbiau.cloudsim.mobilitysim.service;
+ 
+ import ir.srbiau.cloudsim.mobilitysim.model.CloudletMobility;
++import ir.srbiau.cloudsim.mobilitysim.model.RandomWaypoint;
+ import ir.srbiau.cloudsim.mobilitysim.model.User;
+ import ir.srbiau.cloudsim.mobilitysim.model.VmMobility;
+ import ir.srbiau.cloudsim.mobilitysim.scheduling.SdmsSchedulingStrategy;
+@@ -8,6 +9,7 @@ import org.cloudbus.cloudsim.DatacenterBroker;
+ import org.cloudbus.cloudsim.core.CloudActionTags;
+ import org.cloudbus.cloudsim.core.CloudSim;
+ import org.cloudbus.cloudsim.core.SimEvent;
++import org.cloudbus.cloudsim.core.predicates.PredicateType;
+ 
+ import java.util.ArrayList;
+ import java.util.HashSet;
+@@ -23,6 +25,8 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
+     private final Set<CloudletMobility> completed = new HashSet<>();
+     private final Set<CloudletMobility> released = new HashSet<>();
+     private int expectedCloudlets;
++    private RandomWaypoint mobility;
++    private boolean mobilityStarted;
+ 
+     public WorkflowDatacenterBroker(String name) throws Exception {
+         super(name);
+@@ -32,8 +36,16 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
+         this.expectedCloudlets = expectedCloudlets;
+     }
+ 
++    public void setMobility(RandomWaypoint mobility) {
++        this.mobility = mobility;
++    }
++
+     @Override
+     protected void submitCloudlets() {
++        if (mobility != null && !mobilityStarted) {
++            mobilityStarted = true;
++            schedule(getId(), RandomWaypoint.UPDATE_INTERVAL, CloudActionTags.VM_BROKER_EVENT, Boolean.TRUE);
++        }
+         releaseReadyCloudlets();
+     }
+ 
+@@ -45,6 +57,8 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
+         cloudletsSubmitted--;
+ 
+         if (getCloudletReceivedList().size() == expectedCloudlets) {
++            // Remove the next mobility tick before CloudSim shuts this broker down.
++            CloudSim.cancelAll(getId(), new PredicateType(CloudActionTags.VM_BROKER_EVENT));
+             clearDatacenters();
+             finishExecution();
+             return;
+@@ -54,6 +68,13 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
+ 
+     @Override
+     protected void processOtherEvent(SimEvent event) {
++        if (event.getTag() == CloudActionTags.VM_BROKER_EVENT && Boolean.TRUE.equals(event.getData())) {
++            mobility.update(CloudSim.clock());
++            if (getCloudletReceivedList().size() < expectedCloudlets) {
++                schedule(getId(), RandomWaypoint.UPDATE_INTERVAL, CloudActionTags.VM_BROKER_EVENT, Boolean.TRUE);
++            }
++            return;
++        }
+         if (event.getTag() == CloudActionTags.VM_BROKER_EVENT
+                 && event.getData() instanceof CloudletMobility cloudlet) {
+             submitOne(cloudlet);
+diff --git a/src/main/java/ir/srbiau/cloudsim/mobilitysim/workload/WorkloadGenerator.java b/src/main/java/ir/srbiau/cloudsim/mobilitysim/workload/WorkloadGenerator.java
+index 04ae6d0..7b8f82d 100644
+--- a/src/main/java/ir/srbiau/cloudsim/mobilitysim/workload/WorkloadGenerator.java
++++ b/src/main/java/ir/srbiau/cloudsim/mobilitysim/workload/WorkloadGenerator.java
+@@ -31,24 +31,30 @@ public class WorkloadGenerator {
+     }
+ 
+     public List<User> generateUsers() {
++        return generateUsers(DEFAULT_RANDOM_SEED);
++    }
++
++    public List<User> generateUsers(long scenarioSeed) {
+         List<User> users = new ArrayList<>();
+ 
+         Random random = new Random(randomSeed);
++        Random positions = new Random(scenarioSeed);
+         int[] nextUserId = {0};
+         int[] nextCloudletId = {0};
+ 
+-        generateUserLevelUsers(users, UserLevel.EASY, EASY_USER_COUNT, random, nextUserId, nextCloudletId);
+-        generateUserLevelUsers(users, UserLevel.MEDIUM, MEDIUM_USER_COUNT, random, nextUserId, nextCloudletId);
+-        generateUserLevelUsers(users, UserLevel.HARD, HARD_USER_COUNT, random, nextUserId, nextCloudletId);
++        generateUserLevelUsers(users, UserLevel.EASY, EASY_USER_COUNT, random, positions, nextUserId, nextCloudletId);
++        generateUserLevelUsers(users, UserLevel.MEDIUM, MEDIUM_USER_COUNT, random, positions, nextUserId, nextCloudletId);
++        generateUserLevelUsers(users, UserLevel.HARD, HARD_USER_COUNT, random, positions, nextUserId, nextCloudletId);
+ 
+         return users;
+     }
+ 
+     private void generateUserLevelUsers(List<User> users, UserLevel userLevel, int userCount, Random random,
++                                        Random positions,
+                                         int[] nextUserId, int[] nextCloudletId) {
+         for (int i = 0; i < userCount; i++) {
+             int userId = nextUserId[0]++;
+-            User user = new User(userId, userLevel, userLevel.name() + "-" + userId);
++            User user = new User(userId, userLevel, userLevel.name() + "-" + userId, positions);
+             generateCloudlets(user, userLevel, random, nextCloudletId);
+             users.add(user);
+         }
+diff --git a/src/test/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimServiceTest.java b/src/test/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimServiceTest.java
+index bac68e0..d0e39aa 100644
+--- a/src/test/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimServiceTest.java
++++ b/src/test/java/ir/srbiau/cloudsim/mobilitysim/service/MobilitySimServiceTest.java
+@@ -5,6 +5,7 @@ import ir.srbiau.cloudsim.mobilitysim.dto.HostConfig;
+ import ir.srbiau.cloudsim.mobilitysim.dto.ResourceRequestDto;
+ import ir.srbiau.cloudsim.mobilitysim.dto.SimulationResultDto;
+ import ir.srbiau.cloudsim.mobilitysim.dto.VmConfig;
++import ir.srbiau.cloudsim.mobilitysim.model.User;
+ import ir.srbiau.cloudsim.mobilitysim.scheduling.SchedulingAlgorithm;
+ import ir.srbiau.cloudsim.mobilitysim.workload.WorkloadGenerator;
+ import org.junit.jupiter.params.ParameterizedTest;
+@@ -20,20 +21,42 @@ class MobilitySimServiceTest {
+     @ParameterizedTest
+     @EnumSource(SchedulingAlgorithm.class)
+     void allSchedulingAlgorithmsCompleteWithoutRuntimeErrors(SchedulingAlgorithm algorithm) {
++        CapturingWorkloadGenerator generator = new CapturingWorkloadGenerator();
+         ResourceRequestDto request = new ResourceRequestDto(
+                 List.of(new DatacenterConfig("x64", "Linux", "Xen", 0, 0.01, 0, 0, 0)),
+                 List.of(new HostConfig(8192, 100_000, 10_000, 2, 2000)),
+                 List.of(
+                         new VmConfig(1000, 1, 2048, 1000, 10_000, "Xen"),
+                         new VmConfig(2000, 1, 2048, 2000, 10_000, "Xen")
+-                ), algorithm);
++                ), algorithm, 42L);
+ 
+-        SimulationResultDto result = new MobilitySimService(new WorkloadGenerator(42L))
++        SimulationResultDto result = new MobilitySimService(generator)
+                 .run(request).getBody();
+ 
+         assertEquals(algorithm, result.schedulingAlgorithm());
+         assertEquals(result.totalTaskCount(), result.completedTaskCount());
+         assertEquals(0, result.failedTaskCount());
+         assertTrue(result.makespan() > 0);
++        assertTrue(result.makespan() > 1.0);
++        assertTrue(generator.users.get(0).getX() != generator.initialX
++                || generator.users.get(0).getY() != generator.initialY);
++    }
++
++    private static class CapturingWorkloadGenerator extends WorkloadGenerator {
++        List<User> users;
++        double initialX;
++        double initialY;
++
++        CapturingWorkloadGenerator() {
++            super(42L);
++        }
++
++        @Override
++        public List<User> generateUsers(long scenarioSeed) {
++            users = super.generateUsers(scenarioSeed);
++            initialX = users.get(0).getX();
++            initialY = users.get(0).getY();
++            return users;
++        }
+     }
+ }

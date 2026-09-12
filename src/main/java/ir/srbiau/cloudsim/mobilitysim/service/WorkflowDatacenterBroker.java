@@ -1,6 +1,7 @@
 package ir.srbiau.cloudsim.mobilitysim.service;
 
 import ir.srbiau.cloudsim.mobilitysim.model.CloudletMobility;
+import ir.srbiau.cloudsim.mobilitysim.model.RandomWaypoint;
 import ir.srbiau.cloudsim.mobilitysim.model.User;
 import ir.srbiau.cloudsim.mobilitysim.model.VmMobility;
 import ir.srbiau.cloudsim.mobilitysim.scheduling.SdmsSchedulingStrategy;
@@ -8,6 +9,7 @@ import org.cloudbus.cloudsim.DatacenterBroker;
 import org.cloudbus.cloudsim.core.CloudActionTags;
 import org.cloudbus.cloudsim.core.CloudSim;
 import org.cloudbus.cloudsim.core.SimEvent;
+import org.cloudbus.cloudsim.core.predicates.PredicateType;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -23,6 +25,8 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
     private final Set<CloudletMobility> completed = new HashSet<>();
     private final Set<CloudletMobility> released = new HashSet<>();
     private int expectedCloudlets;
+    private RandomWaypoint mobility;
+    private boolean mobilityStarted;
 
     public WorkflowDatacenterBroker(String name) throws Exception {
         super(name);
@@ -32,8 +36,16 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
         this.expectedCloudlets = expectedCloudlets;
     }
 
+    public void setMobility(RandomWaypoint mobility) {
+        this.mobility = mobility;
+    }
+
     @Override
     protected void submitCloudlets() {
+        if (mobility != null && !mobilityStarted) {
+            mobilityStarted = true;
+            schedule(getId(), RandomWaypoint.UPDATE_INTERVAL, CloudActionTags.VM_BROKER_EVENT, Boolean.TRUE);
+        }
         releaseReadyCloudlets();
     }
 
@@ -45,6 +57,8 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
         cloudletsSubmitted--;
 
         if (getCloudletReceivedList().size() == expectedCloudlets) {
+            // Remove the next mobility tick before CloudSim shuts this broker down.
+            CloudSim.cancelAll(getId(), new PredicateType(CloudActionTags.VM_BROKER_EVENT));
             clearDatacenters();
             finishExecution();
             return;
@@ -54,6 +68,13 @@ public class WorkflowDatacenterBroker extends DatacenterBroker {
 
     @Override
     protected void processOtherEvent(SimEvent event) {
+        if (event.getTag() == CloudActionTags.VM_BROKER_EVENT && Boolean.TRUE.equals(event.getData())) {
+            mobility.update(CloudSim.clock());
+            if (getCloudletReceivedList().size() < expectedCloudlets) {
+                schedule(getId(), RandomWaypoint.UPDATE_INTERVAL, CloudActionTags.VM_BROKER_EVENT, Boolean.TRUE);
+            }
+            return;
+        }
         if (event.getTag() == CloudActionTags.VM_BROKER_EVENT
                 && event.getData() instanceof CloudletMobility cloudlet) {
             submitOne(cloudlet);

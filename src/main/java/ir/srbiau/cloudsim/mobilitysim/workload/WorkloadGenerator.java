@@ -31,24 +31,30 @@ public class WorkloadGenerator {
     }
 
     public List<User> generateUsers() {
+        return generateUsers(DEFAULT_RANDOM_SEED);
+    }
+
+    public List<User> generateUsers(long scenarioSeed) {
         List<User> users = new ArrayList<>();
 
         Random random = new Random(randomSeed);
+        Random positions = new Random(scenarioSeed);
         int[] nextUserId = {0};
         int[] nextCloudletId = {0};
 
-        generateUserLevelUsers(users, UserLevel.EASY, EASY_USER_COUNT, random, nextUserId, nextCloudletId);
-        generateUserLevelUsers(users, UserLevel.MEDIUM, MEDIUM_USER_COUNT, random, nextUserId, nextCloudletId);
-        generateUserLevelUsers(users, UserLevel.HARD, HARD_USER_COUNT, random, nextUserId, nextCloudletId);
+        generateUserLevelUsers(users, UserLevel.EASY, EASY_USER_COUNT, random, positions, nextUserId, nextCloudletId);
+        generateUserLevelUsers(users, UserLevel.MEDIUM, MEDIUM_USER_COUNT, random, positions, nextUserId, nextCloudletId);
+        generateUserLevelUsers(users, UserLevel.HARD, HARD_USER_COUNT, random, positions, nextUserId, nextCloudletId);
 
         return users;
     }
 
     private void generateUserLevelUsers(List<User> users, UserLevel userLevel, int userCount, Random random,
+                                        Random positions,
                                         int[] nextUserId, int[] nextCloudletId) {
         for (int i = 0; i < userCount; i++) {
             int userId = nextUserId[0]++;
-            User user = new User(userId, userLevel, userLevel.name() + "-" + userId);
+            User user = new User(userId, userLevel, userLevel.name() + "-" + userId, positions);
             generateCloudlets(user, userLevel, random, nextCloudletId);
             users.add(user);
         }

@@ -2,6 +2,7 @@ package ir.srbiau.cloudsim.mobilitysim.model;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 public class User {
     private final int id;
@@ -15,10 +16,14 @@ public class User {
     private boolean schedulingFailed;
 
     public User(int id, UserLevel userLevel, String name) {
+        this(id, userLevel, name, new Random(2023L + id));
+    }
+
+    public User(int id, UserLevel userLevel, String name, Random positions) {
         this.id = id;
         this.userLevel = userLevel;
-        this.x = Math.random() * 1000;
-        this.y = Math.random() * 1000;
+        this.x = positions.nextDouble() * 1000;
+        this.y = positions.nextDouble() * 1000;
         this.cloudlets = new ArrayList<>();
         this.name = name;
     }

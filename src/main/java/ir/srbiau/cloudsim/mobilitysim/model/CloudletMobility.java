@@ -5,6 +5,7 @@ import org.cloudbus.cloudsim.UtilizationModel;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
 
 public class CloudletMobility extends Cloudlet {
     private int priority;
@@ -21,8 +22,9 @@ public class CloudletMobility extends Cloudlet {
                             UtilizationModel utilizationModelCpu, UtilizationModel utilizationModelRam, UtilizationModel utilizationModelBw, User user) {
         super(cloudletId, cloudletLength, pesNumber, cloudletFileSize, cloudletOutputSize, utilizationModelCpu, utilizationModelRam, utilizationModelBw);
         this.parents = new ArrayList<>();
-        this.x = Math.random() * 1000;
-        this.y = Math.random() * 1000;
+        Random positions = new Random(2023L + cloudletId);
+        this.x = positions.nextDouble() * 1000;
+        this.y = positions.nextDouble() * 1000;
         this.user = user;
     }
 
