@@ -16,9 +16,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const fieldDefinitions = {
         datacenters: [
-            {name: 'architecture', label: 'Architecture', required: true},
-            {name: 'os', label: 'OS', required: true},
-            {name: 'vmm', label: 'VMM', required: true},
+            {name: 'architecture', label: 'Architecture', options: ['x64', 'x86'], required: true},
+            {name: 'os', label: 'OS', options: ['Linux', 'Windows'], required: true},
+            {name: 'vmm', label: 'VMM', options: ['Xen', 'Hyper-V'], required: true},
             {name: 'timeZone', label: 'Time Zone', type: 'number'},
             {name: 'costPerSec', label: 'Cost Per Sec', type: 'number', min: 0},
             {name: 'costPerMem', label: 'Cost Per Mem', type: 'number', min: 0},
@@ -38,20 +38,41 @@ document.addEventListener('DOMContentLoaded', () => {
             {name: 'ram', label: 'RAM (MB)', type: 'number', min: 1},
             {name: 'bw', label: 'Bandwidth (Mbit/s)', type: 'number', min: 1},
             {name: 'size', label: 'Size', type: 'number', min: 1},
-            {name: 'vmm', label: 'VMM', required: true}
+            {name: 'vmm', label: 'VMM', options: ['Xen', 'Hyper-V'], required: true}
         ]
     };
 
     function createCard(type, data = {}) {
         const card = document.createElement('div');
         card.className = 'card';
+        const header = document.createElement('div');
+        header.className = 'card-header';
+        const title = document.createElement('h3');
+        title.className = 'card-title';
+        title.textContent = {datacenters: 'Datacenter', hosts: 'Host', vms: 'Virtual Machine'}[type];
+        const remove = document.createElement('button');
+        remove.textContent = 'Remove';
+        remove.type = 'button';
+        remove.className = 'remove-btn';
+        remove.addEventListener('click', () => card.remove());
+        header.append(title, remove);
+        card.appendChild(header);
+        const fields = document.createElement('div');
+        fields.className = 'card-fields';
         fieldDefinitions[type].forEach(field => {
             const wrapper = document.createElement('label');
             wrapper.className = 'field';
             wrapper.append(document.createTextNode(field.label));
-            const input = document.createElement('input');
+            const input = document.createElement(field.options ? 'select' : 'input');
             input.name = field.name;
-            input.type = field.type || 'text';
+            if (field.options) {
+                const choices = data[field.name] && !field.options.includes(data[field.name])
+                    ? [...field.options, data[field.name]] : field.options;
+                input.add(new Option('Select…', ''));
+                choices.forEach(value => input.add(new Option(value, value)));
+            } else {
+                input.type = field.type || 'text';
+            }
             input.value = data[field.name] ?? '';
             input.required = field.required !== false;
             if (input.type === 'number') {
@@ -59,14 +80,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (field.min !== undefined) input.min = String(field.min);
             }
             wrapper.appendChild(input);
-            card.appendChild(wrapper);
+            fields.appendChild(wrapper);
         });
-        const remove = document.createElement('button');
-        remove.textContent = 'Remove';
-        remove.type = 'button';
-        remove.className = 'remove-btn';
-        remove.addEventListener('click', () => card.remove());
-        card.appendChild(remove);
+        card.appendChild(fields);
         return card;
     }
 
@@ -104,7 +120,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function collect(type) {
         return Array.from(lists[type].querySelectorAll('.card')).map(card => {
             const value = {};
-            card.querySelectorAll('input').forEach(input => {
+            card.querySelectorAll('input, select').forEach(input => {
                 value[input.name] = input.type === 'number' ? Number(input.value) : input.value.trim();
             });
             return value;

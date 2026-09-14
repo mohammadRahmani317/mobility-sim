@@ -3,54 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CloudSim Simulator</title>
+    <title>Cloud &amp; Fog Workflow Simulator</title>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div class="container">
-    <h1>CloudSim Simulator</h1>
+<main class="container">
+    <header class="page-header">
+        <h1>Cloud &amp; Fog Workflow Simulator</h1>
+        <p>SDMS-based Workflow Scheduling Simulator</p>
+    </header>
 
     <form id="simulationForm">
-    <div class="section preset-section">
-        <label for="presetSelect">Select Resource Preset:</label>
-        <select id="presetSelect">
-            <option value="">--Select Preset--</option>
-        </select>
-        <button id="applyPreset" type="button" class="btn">Apply Preset</button>
-    </div>
+    <section class="section configuration-section" aria-labelledby="configurationHeading">
+        <h2 id="configurationHeading">Simulation Configuration</h2>
+        <div class="configuration-grid">
+            <div class="configuration-field">
+                <label for="presetSelect">Resource Preset</label>
+                <div class="preset-control">
+                    <select id="presetSelect">
+                        <option value="">--Select Preset--</option>
+                    </select>
+                    <button id="applyPreset" type="button" class="btn secondary-btn">Apply Preset</button>
+                </div>
+            </div>
+            <div class="configuration-field">
+                <label for="schedulingAlgorithm">Scheduling Algorithm</label>
+                <select id="schedulingAlgorithm" required>
+                    <option value="ROUND_ROBIN" selected>Round Robin</option>
+                    <option value="NEAREST_VM">Nearest VM</option>
+                    <option value="SDMS">SDMS - Paper Based</option>
+                </select>
+            </div>
+        </div>
+    </section>
 
-    <div class="section algorithm-section">
-        <label for="schedulingAlgorithm">Scheduling Algorithm:</label>
-        <select id="schedulingAlgorithm" required>
-            <option value="ROUND_ROBIN" selected>Round Robin</option>
-            <option value="NEAREST_VM">Nearest VM</option>
-            <option value="SDMS">SDMS - Paper Based</option>
-        </select>
-    </div>
-
-    <div class="section">
+    <section class="section resource-section">
         <h2>Datacenters</h2>
-        <div id="datacenterList"></div>
-        <button id="addDatacenter" type="button" class="btn add-btn">Add Datacenter</button>
-    </div>
+        <div id="datacenterList" class="resource-list"></div>
+        <button id="addDatacenter" type="button" class="btn secondary-btn add-btn">Add Datacenter</button>
+    </section>
 
-    <!-- Host Section -->
-    <div class="section">
+    <section class="section resource-section">
         <h2>Hosts</h2>
-        <div id="hostList"></div>
-        <button id="addHost" type="button" class="btn add-btn">Add Host</button>
-    </div>
+        <div id="hostList" class="resource-list"></div>
+        <button id="addHost" type="button" class="btn secondary-btn add-btn">Add Host</button>
+    </section>
 
-    <!-- VM Section -->
-    <div class="section">
-        <h2>VMs</h2>
-        <div id="vmList"></div>
-        <button id="addVm" type="button" class="btn add-btn">Add VM</button>
-    </div>
+    <section class="section resource-section">
+        <h2>Virtual Machines</h2>
+        <div id="vmList" class="resource-list"></div>
+        <button id="addVm" type="button" class="btn secondary-btn add-btn">Add VM</button>
+    </section>
 
     <div id="errorMessage" class="message error-message" role="alert" hidden></div>
-    <button id="submit" type="submit" class="btn submit-btn">Run Simulation</button>
+    <div class="run-action">
+        <button id="submit" type="submit" class="btn submit-btn">Run Simulation</button>
+    </div>
     </form>
 
     <section id="resultSection" class="section result-section" hidden>
@@ -59,7 +68,7 @@
             <table><tbody id="resultBody"></tbody></table>
         </div>
     </section>
-</div>
+</main>
 
 <script src="app.js"></script>
 </body>

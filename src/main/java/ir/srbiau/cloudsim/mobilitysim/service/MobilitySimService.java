@@ -59,7 +59,7 @@ public class MobilitySimService {
             broker.submitGuestList(vms);
 
             List<User> users = workloadGenerator.generateUsers(scenarioSeed);
-            broker.setMobility(new RandomWaypoint(users, scenarioSeed ^ 0x5DEECE66DL));
+            broker.setMobility(new RandomWaypoint(users, scenarioSeed ^ 0x5DEECE66DL), users.get(0));
             SchedulingAlgorithm algorithm = dto.selectedSchedulingAlgorithm();
             VmSchedulingStrategy strategy = createStrategy(algorithm);
             strategy.assignCloudletsToVms(users, vms, broker.getId());
